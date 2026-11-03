@@ -16,6 +16,7 @@
     <button class="page-tab active" id="tab-raspi"     onclick="switchPage('raspi')">🍓 Raspberry Pi</button>
     <button class="page-tab"        id="tab-switchbot" onclick="switchPage('switchbot')">🤖 SwitchBot</button>
     <button class="page-tab"        id="tab-daikin"    onclick="switchPage('daikin')">❄️ ダイキン</button>
+    <button class="page-tab"        id="tab-stackchan" onclick="switchPage('stackchan')">🏠 StackChan</button>
     <button class="page-tab"        id="tab-compare"   onclick="switchPage('compare')">📊 比較</button>
   </div>
 
@@ -106,6 +107,44 @@
       <div class="canvas-wrapper"><canvas id="dkPowChart"></canvas></div>
     </div>
   </div><!-- /page-daikin -->
+
+  <!-- ===== StackChan セクション ===== -->
+  <div id="page-stackchan" style="display:none">
+    <div class="mode-selector">
+      <button class="mode-btn active" id="sc-btn7d"   onclick="switchScMode('7d')">直近7日・1時間平均</button>
+      <button class="mode-btn"        id="sc-btn30d"  onclick="switchScMode('30d')">直近30日・6時間平均</button>
+      <button class="mode-btn"        id="sc-btn90d"  onclick="switchScMode('90d')">直近90日・12時間平均</button>
+      <button class="mode-btn"        id="sc-btn180d" onclick="switchScMode('180d')">直近180日・24時間平均</button>
+    </div>
+    <button class="reload-btn" onclick="loadStackChanData()">🔄 グラフを最新化</button>
+    <div id="sc-stats-card" class="stats-card" style="display:none">
+      <div class="stats-cell">
+        <div class="s-label">現在値</div>
+        <div class="s-value" id="sc-stat-current">--</div>
+      </div>
+      <div class="stats-cell">
+        <div class="s-label">期間平均</div>
+        <div class="s-value" id="sc-stat-avg">--</div>
+      </div>
+      <div class="stats-cell">
+        <div class="s-label">乖離</div>
+        <div class="s-value" id="sc-stat-diff">--</div>
+      </div>
+    </div>
+    <div class="sw-status" id="sc-status">読み込み中...</div>
+    <div class="chart-container">
+      <div class="chart-title temp">🌡 温度推移（℃）</div>
+      <div class="canvas-wrapper"><canvas id="scTempChart"></canvas></div>
+    </div>
+    <div class="chart-container">
+      <div class="chart-title hum">💧 湿度推移（%）</div>
+      <div class="canvas-wrapper"><canvas id="scHumChart"></canvas></div>
+    </div>
+    <div class="chart-container">
+      <div class="chart-title" style="color:#a78bfa">🌀 気圧推移（hPa）</div>
+      <div class="canvas-wrapper"><canvas id="scPressChart"></canvas></div>
+    </div>
+  </div><!-- /page-stackchan -->
 
   <!-- ===== 比較セクション ===== -->
   <div id="page-compare" style="display:none">

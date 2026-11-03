@@ -5,6 +5,7 @@ const SPREADSHEET_ID = "16iU30vglfkdwiKbNV7LN6-HY4bskH6iHJAtpwlD3SAs";
 const GID_1H  = "317642509";  // Raspi 1時間平均シート
 const GID_RAW = "0";          // Raspi 生データシート
 const GID_DK  = "293437016";  // ダイキン_エアコンシート
+const GID_SC  = "1802713304"; // StackChanシート
 
 /**
  * 全タブ共通のモード定義。
@@ -29,6 +30,7 @@ const CMP_SOURCES = [
   { name: 'リビング',      isRaspi: false, gid: '1678891253',  colorT: '#FF9F43', colorH: '#FFD0A0',  isDaikin: false },
   { name: '外',          isRaspi: false, gid: '1925376014',  colorT: '#54A0FF', colorH: '#A0D4FF',  isDaikin: false },
   { name: 'ダイキン室内',   isRaspi: false, gid: GID_DK,        colorT: '#a78bfa', colorH: '#c4b5fd',  isDaikin: true  },
+  { name: 'StackChan',    isRaspi: false, gid: GID_SC,        colorT: '#34d399', colorH: '#6ee7b7',  isDaikin: false },
 ];
 
 // =====================================================
@@ -478,6 +480,80 @@ function renderDaikinCharts(labels, htemps, hhums, otemps, mompows) {
 }
 
 // =====================================================
+// StackChan タブ（温度・湿度・気圧）
+// =====================================================
+let scCurrentMode = '7d';
+let scLoaded      = false;
+let scTempChart   = null;
+let scHumChart    = null;
+let scPressChart  = null;
+
+function switchScMode(mode) {
+  scCurrentMode = mode;
+  setActiveMode('sc-btn', mode);
+  loadStackChanData();
+}
+
+function loadStackChanData() {
+  document.getElementById('sc-status').textContent = '読み込み中...';
+  const cfg = MODES[scCurrentMode];
+  fetchCsv(GID_SC)
+    .then(csv => {
+      // 4列目の気圧は照度用の集計(hasLight)をそのまま流用する
+      const { labels, temps, hums, lights } = bucketAggregate(csv, makeCutoff(cfg.days), cfg.hours, true);
+      renderStackChanCharts(labels, temps, hums, lights);
+      document.getElementById('sc-status').textContent =
+        `✅ ${cfg.label} / ${labels.length} 件（最終更新: ${new Date().toLocaleString('ja-JP')}）`;
+      scLoaded = true;
+    })
+    .catch(err => {
+      document.getElementById('sc-status').textContent = `❌ 読み込みエラー: ${err.message}`;
+    });
+}
+
+function renderStackChanCharts(labels, temps, hums, presses) {
+  const ptRadius = labels.length <= 12 ? 3 : 0;
+
+  const validTemps = temps.filter(v => v !== null && !isNaN(v));
+  if (validTemps.length > 0) {
+    const current = validTemps[validTemps.length - 1];
+    const avg     = validTemps.reduce((a, b) => a + b, 0) / validTemps.length;
+    const diff    = current - avg;
+    document.getElementById('sc-stats-card').style.display = 'flex';
+    document.getElementById('sc-stat-current').textContent = `${current.toFixed(1)}°C`;
+    document.getElementById('sc-stat-avg').textContent     = `${avg.toFixed(1)}°C`;
+    document.getElementById('sc-stat-diff').textContent    = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}°C`;
+  }
+
+  if (scTempChart) scTempChart.destroy();
+  scTempChart = new Chart(document.getElementById('scTempChart'), {
+    type: 'line',
+    data: { labels, datasets: [{ label: 'StackChan 温度 (℃)', data: temps,
+      borderColor: '#34d399', backgroundColor: '#34d39922',
+      borderWidth: 1.5, pointRadius: ptRadius, tension: 0.3, fill: true }] },
+    options: buildChartOptions(labels, '℃'),
+  });
+
+  if (scHumChart) scHumChart.destroy();
+  scHumChart = new Chart(document.getElementById('scHumChart'), {
+    type: 'line',
+    data: { labels, datasets: [{ label: 'StackChan 湿度 (%)', data: hums,
+      borderColor: '#6ee7b7', backgroundColor: '#6ee7b722',
+      borderWidth: 1.5, pointRadius: ptRadius, tension: 0.3, fill: true }] },
+    options: buildChartOptions(labels, '%'),
+  });
+
+  if (scPressChart) scPressChart.destroy();
+  scPressChart = new Chart(document.getElementById('scPressChart'), {
+    type: 'line',
+    data: { labels, datasets: [{ label: 'StackChan 気圧 (hPa)', data: presses,
+      borderColor: '#a78bfa', backgroundColor: '#a78bfa22',
+      borderWidth: 1.5, pointRadius: ptRadius, tension: 0.3, fill: true }] },
+    options: buildChartOptions(labels, 'hPa'),
+  });
+}
+
+// =====================================================
 // 比較タブ（Raspi + SwitchBot 3台を1グラフに重ね表示）
 // =====================================================
 let cmpCurrentMode = '7d';
@@ -563,12 +639,13 @@ function loadCmpData() {
 // ページタブ切替
 // =====================================================
 function switchPage(page) {
-  ['raspi', 'switchbot', 'daikin', 'compare'].forEach(p => {
+  ['raspi', 'switchbot', 'daikin', 'stackchan', 'compare'].forEach(p => {
     document.getElementById(`page-${p}`).style.display = (p === page) ? '' : 'none';
     document.getElementById(`tab-${p}`).classList.toggle('active', p === page);
   });
   if (page === 'switchbot' && !swLoaded)  loadSwitchBotData();
   if (page === 'daikin'    && !dkLoaded)  loadDaikinData();
+  if (page === 'stackchan' && !scLoaded)  loadStackChanData();
   if (page === 'compare'   && !cmpLoaded) loadCmpData();
 }
 
@@ -586,4 +663,9 @@ setInterval(() => {
 // 比較タブ表示中のみ 10 分ごとに更新
 setInterval(() => {
   if (document.getElementById('page-compare').style.display !== 'none') loadCmpData();
+}, 10 * 60 * 1000);
+
+// StackChan タブ表示中のみ 10 分ごとに更新
+setInterval(() => {
+  if (document.getElementById('page-stackchan').style.display !== 'none') loadStackChanData();
 }, 10 * 60 * 1000);
